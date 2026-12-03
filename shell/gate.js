@@ -71,10 +71,10 @@ export function mountGate(el, onIn) {
     document.head.appendChild(s);
   }
 
-  // Taken at boot. Supabase clears the fragment once it has read it, so asking
-  // the URL later gives the wrong answer.
+  // Both read what the address said at start-up (kept in `supabase.js`):
+  // Supabase clears the address once it has read it.
   const arrivedOnReset = recoveryInUrl();
-  const arrivedBroken = linkError();
+  const arrivedBroken = arrivedOnReset ? null : linkError();
 
   let state = arrivedOnReset ? "password" : "signin";
   let busy = false;
@@ -153,7 +153,9 @@ export function mountGate(el, onIn) {
     stop();
     // The fragment still names a recovery on some flows; leaving it there means
     // the next refresh reopens the reset screen for a password already changed.
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    // An old PKCE link leaves its `code` in the query, and a refresh would try
+    // to spend it again.
+    if (location.hash || location.search) history.replaceState(null, "", location.pathname);
     el.remove();
     onIn();
   }

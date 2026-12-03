@@ -622,7 +622,12 @@ function gate() {
 // `sessionSoon` asks the same question, waits two and a half seconds for the
 // server, and otherwise trusts what this app wrote down last time. Signing in
 // is local knowledge; the network is for syncing.
+//
+// Recovery is asked twice: once from the address, and again after the session
+// question, because a reset link can also announce itself while the client
+// starts up. Either way the person lands on "choose a new password", never
+// straight in with the old one still set.
 if (!configured()) await start();
 else if (recoveryInUrl()) gate();
-else if (await account.sessionSoon()) await start();
+else if ((await account.sessionSoon()) && !recoveryInUrl()) await start();
 else gate();

@@ -28,7 +28,7 @@
 // which reads as a fix that did not work rather than as a file that was never
 // fetched. `index.html` says the same thing about `boot.js`.
 const v = new URL(import.meta.url).search;
-const { client } = await import(`./supabase.js${v}`);
+const { client, arrival } = await import(`./supabase.js${v}`);
 const { RESET_REDIRECT } = await import(`./env.js${v}`);
 
 /** Supabase's own wording, replaced where it names its internals. */
@@ -344,23 +344,22 @@ export const account = {
 };
 
 /**
- * True when this page load is a click on a reset link. Supabase strips the
- * fragment once it has read it, so the flag is taken at boot and kept: reading
- * the URL later gives the wrong answer.
- *
- * Two link shapes are checked because the two flows differ. The implicit flow
- * puts `type=recovery` in the fragment; PKCE puts a `code` in the query and
- * announces itself through `onChange` with a `PASSWORD_RECOVERY` event instead.
+ * True when this page load is a click on a reset link. Read from what the
+ * address said at start-up (kept in `supabase.js`), never from the address
+ * now: the client wipes the address once it has read the session out of it.
  */
 export function recoveryInUrl() {
-  const frag = new URLSearchParams(location.hash.replace(/^#/, ""));
-  return frag.get("type") === "recovery";
+  return arrival.recovery;
 }
 
-/** The error a link carries when it has already been used or has expired. */
-export function linkError() {
-  const frag = new URLSearchParams(location.hash.replace(/^#/, ""));
-  const d = frag.get("error_description");
-  if (!d) return null;
-  return /expired|invalid/i.test(d) ? "That link has expired or has already been used." : d;
+/**
+ * The error a link carries when it has already been used or has expired. An
+ * old PKCE link (asked for before build 82) that found no session also lands
+ * here, because the only fix for it is a new link.
+ */
+export function linkError(signedIn = false) {
+  const d = arrival.error;
+  if (d) return /expired|invalid/i.test(d) ? "That link has expired or has already been used.\nAsk for a new one." : d;
+  if (arrival.code && !signedIn) return "That link did not work here.\nAsk for a new one below.";
+  return null;
 }

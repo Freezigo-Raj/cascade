@@ -4724,3 +4724,21 @@ Workflows, designed with him from first principles in one conversation and built
 **What a person loses by moving:** nothing on the server. On the phone: contact nicknames, the calendar switch, and anything never synced, which the strip guards.
 
 **Still his:** rebuild the APK against the new address (`cascade-shell/capacitor.config.json` now points there), and push this build once to the old repository so the strip appears for anybody still on the old address.
+
+---
+
+## Session 166 — 3 December 2026
+
+**Reset links work from any browser.** Shell 82.
+
+His report: the forgot-password email opened the sign-in page only.
+
+| Cause | Fix |
+|---|---|
+| PKCE flow: the link's secret lives in the browser that asked for it. Asked in the APK, opened in Chrome, so no session and the sign-in page | `flowType: "implicit"` in `shell/supabase.js`; the link carries its own session |
+| The reset event and the address were read after the client had already wiped them | `arrival` in `shell/supabase.js`, read at module load; PASSWORD_RECOVERY latched as the client starts |
+| A reset link on a phone already signed in went straight into the app | The boot decision asks about recovery again after the session question |
+| An old PKCE link failed silently | The sign-in page says the link did not work and to ask for a new one |
+
+Links sent before build 82 are PKCE links and stay broken: ask for a new one.
+
