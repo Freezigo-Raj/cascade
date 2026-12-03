@@ -141,6 +141,11 @@ create table if not exists cascade_task (
   -- recipient's app tell the offer that the work is finished.
   offer_id           text not null default '',
 
+  -- WHICH WORKFLOW STEP THIS TASK IS (session 164), empty on every other task.
+  -- Written by the doer's own app when a step reaches him; finishing the task
+  -- finishes the step. The workflow tables are in `migrate_workflow.sql`.
+  step_id            text not null default '',
+
   created_at         timestamptz not null,
   created_at_offset  text not null,
   updated_at         timestamptz not null,
@@ -210,6 +215,10 @@ create policy "task delete own" on cascade_task
 create index if not exists cascade_task_offer
   on cascade_task (owner, offer_id)
   where offer_id <> '';
+
+create index if not exists cascade_task_step
+  on cascade_task (owner, step_id)
+  where step_id <> '';
 
 -- ------------------------------------------------------------------ offers
 --

@@ -76,7 +76,7 @@ export function drawPanel(panel, config, state, on) {
   // more. Sniffing it off the date string would be this file deciding what a
   // stated time is, which is the engine's answer and not the screen's.
   const { repeat, dueAt, hasTime } = state;
-  const { durationMin, durationTapped, firmness, notes, handOff } = state;
+  const { durationMin, durationTapped, firmness, notes, handOff, flow } = state;
 
   const group = (label, into) => {
     const wrap = el("div", "group");
@@ -129,6 +129,19 @@ export function drawPanel(panel, config, state, on) {
       hand.appendChild(button("act", "Give to someone\u2026", () => handOff.send()));
     }
     group("Hand it over", hand);
+  }
+
+  // ---------------------------------------------------------------- workflow
+  //
+  // SESSION 164. One sentence and one control, the hand-off row's grammar: on a
+  // step, which workflow it is in; on a task with a workflow, who it waits on
+  // and a way in; on any other open task, a way to add one. Absent on a
+  // capture, where there is no task yet to attach a workflow to.
+  if (flow) {
+    const line = el("div", "hand-line");
+    if (flow.said) line.appendChild(el("div", "hand-said", flow.said));
+    if (flow.open) line.appendChild(button("act", flow.label, () => flow.open()));
+    group("Workflow", line);
   }
 
   // --------------------------------------------------------------------- notes

@@ -23,7 +23,6 @@ const { el, button } = await import(`./mvp.paint.js${v}`);
 const WIP = {
   Week: "A week grid is in the design and not built. Part C.",
   "Day plan": "An hour-by-hour plan is in the design and not built. Part C.",
-  Workflow: "One task activating the next. Decided in full and no column exists yet. Part C.",
   Activity: "A history of what happened. Nothing records it yet. Part B.",
   Projects: "Projects are decided and no column is written yet. Part C.",
 };
@@ -87,7 +86,10 @@ export function mountRail(root, on) {
     root.appendChild(group("Time", [wip("Week"), wip("Day plan")]));
 
     root.appendChild(group("Shape", [
-      wip("Workflow"),
+      // LIVE SINCE SESSION 164. The count is the workflow steps open on his own
+      // list, read from the list's rows so the number cannot disagree with them.
+      live("Workflow", all.filter((t) => t && t.task_state === "ready" && t.step_id).length, false,
+        () => window.dispatchEvent(new CustomEvent("cascade:open-flows"))),
       wip("Activity"),
       live("Ideas", lists.ideas.length, on.tab() === "Ideas", () => on.go("Ideas", null)),
       live("Done", lists.done.length, on.tab() === "Done", () => on.go("Done", null)),

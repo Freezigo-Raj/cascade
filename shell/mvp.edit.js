@@ -79,6 +79,20 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
   };
   const onOffers = () => loadPeople();
 
+  // WORKFLOWS (session 164). What the panel's workflow row says, read from what
+  // the workflow pull last saw. Loaded lazily: a capture never needs it.
+  let flowRules = null;
+  let flowRuns = [];
+  let flowSteps = [];
+  const loadFlows = () => Promise.all([import(`./flow.js${v}`), import(`./flow.bridge.js${v}`)])
+    .then(async ([mod, bridge]) => {
+      flowRules = mod;
+      flowRuns = await bridge.knownRuns();
+      flowSteps = await bridge.knownSteps();
+      if (advanced) paint();
+    }).catch(() => {});
+  const onFlows = () => loadFlows();
+
   // ------------------------------------------------------------- the skeleton
 
   root.innerHTML = "";
@@ -541,6 +555,29 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
    * computed "already offered" would be a second record of a fact the offer
    * table owns, which is the thing `canSend`'s comment refuses.
    */
+  /**
+   * WHAT THE WORKFLOW ROW SHOWS (session 164). Absent on a capture: a workflow
+   * is attached to a task that exists, and the Workflows screen is where one is
+   * started from a template with a task typed fresh.
+   */
+  function flowRow() {
+    const task = boundId ? (heldTask ?? all.find((t) => t.id === boundId)) : null;
+    if (!task || !flowRules) return null;
+    const open = (detail) => window.dispatchEvent(new CustomEvent("cascade:open-flow", { detail }));
+    if (task.step_id) {
+      return { said: flowRules.stepLabel(task, flowSteps) || "This task is a step in a workflow." };
+    }
+    const run = flowRules.runOfTask(task, flowRuns);
+    if (run) {
+      const said = flowRules.runLabel(task, {
+        runs: flowRuns, steps: flowSteps, me: myAddress, labelFor: (e) => e, now: nowLocal(),
+      });
+      return { said: said || "This task has a workflow.", open: () => open({ runId: run.id }), label: "Open the workflow" };
+    }
+    if (task.task_state !== "ready") return null;
+    return { said: "", open: () => open({ taskId: task.id }), label: "Add a workflow\u2026" };
+  }
+
   function handOff() {
     const task = boundId ? (heldTask ?? all.find((t) => t.id === boundId)) : null;
 
@@ -588,6 +625,12 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
     // button would say none of them.
     if (task.task_state !== "ready" || task.archived) {
       return { state: "none", why: "Finished work is not a thing to ask somebody else to do." };
+    }
+    if (task.step_id) {
+      return {
+        state: "none",
+        why: "This is a step in somebody's workflow. Its owner says who does each step, so it is not handed on from here.",
+      };
     }
     if (task.calendar_uid) {
       return {
@@ -756,6 +799,7 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
         // true, and the answer is to create it, not to hide the control. On a
         // capture the press asks who first and adds the task second.
         handOff: handOff(),
+        flow: flowRow(),
       }, {
         setRepeat: (r) => { repeat = r; paint(); },
         setDuration: (n) => { durTap = n; paint(); },
@@ -833,7 +877,9 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
   window.addEventListener("cascade:store-changed", onStore);
   window.addEventListener("cascade:offers-changed", onOffers);
   window.addEventListener("cascade:people-changed", onOffers);
+  window.addEventListener("cascade:flows-changed", onFlows);
   loadPeople();
+  loadFlows();
 
   reload().then(() => {
     if (taskId) load(taskId);
@@ -851,6 +897,7 @@ export function mountEdit(root, { taskId = null, onBack, inPanel = false } = {})
       window.removeEventListener("cascade:store-changed", onStore);
       window.removeEventListener("cascade:offers-changed", onOffers);
       window.removeEventListener("cascade:people-changed", onOffers);
+      window.removeEventListener("cascade:flows-changed", onFlows);
       clearTimeout(toastTimer);
     },
   };

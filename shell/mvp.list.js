@@ -25,7 +25,7 @@ const { alarmCleared } = await import(`./alarm.js${v}`);
 const { nowLocal } = await import(`./mvp.clock.js${v}`);
 const { readClashes, readClashDialog, readDeadlineClashes, readDeadlineDialog } =
   await import(`./clash.js${v}`);
-const { ask } = await import(`./mvp.dialog.js${v}`);
+const { ask, choose } = await import(`./mvp.dialog.js${v}`);
 const { el } = await import(`./mvp.paint.js${v}`);
 const { rowOf, blockOf } = await import(`./mvp.row.js${v}`);
 const { SHELL_VERSION } = await import(`./version.js${v}`);
@@ -47,7 +47,7 @@ const now = nowLocal;
 // screen's question and not the engine's.
 const narrow = window.matchMedia("(max-width: 600px)");
 
-export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, openReceived } = {}) {
+export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, openReceived, openFlows } = {}) {
   let tab = "Tasks";
   let slot = "Today";
   let filter = "";
@@ -101,6 +101,10 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   async function act(id, what, index) {
     const task = all.find((t) => t.id === id);
     if (!task) return;
+    // WORKFLOWS (session 164). Asked first, because each of these presses
+    // means something different on a step or on a run's own task, and a
+    // workflow that is not on this phone yet changes nothing below.
+    if (flowRules && !(await flowGuard(task, what))) return;
 
     if (what === "done") {
         // `alarmCleared()` rather than three fields written by hand (session
@@ -281,6 +285,16 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   acct.title = "Account";
   acct.setAttribute("aria-label", "Account");
   acct.addEventListener("click", () => openAccount && openAccount());
+  // WORKFLOWS (session 164). In the header and not the tab row: the tab row
+  // already holds four words and a search box on a 360px phone, and session
+  // 139 spent a session making it fit. A workflow is a place you go to start or
+  // change something, like the account, so it sits beside the account.
+  if (openFlows) {
+    const flowsBtn = el("button", "flows-btn", "Workflows");
+    flowsBtn.type = "button";
+    flowsBtn.addEventListener("click", () => openFlows());
+    tools.appendChild(flowsBtn);
+  }
   tools.appendChild(acct);
   const syncSlot = el("div", "sync-slot");
   // Always on screen. Asking "did my push arrive" should not need a second press.
@@ -366,6 +380,9 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   // it are offers and not cards, and nothing on them answers to the slot
   // toggle or the search box.
   const received = el("div", "received-slot");
+  // Steps from somebody new, drawn by `mvp.flow.js` only while any wait.
+  const heldSlot = el("div", "received-slot");
+  let heldUi = null;
   // Declared before the loader below reaches for it. The `.then` runs after
   // this whole block, so the reference is safe either way; the order is stated
   // so a reader does not have to work that out.
@@ -393,8 +410,79 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   // is drawn for every card on every paint.
   let offerRows = [];
   let rules = null;
+
+  // WHAT A ROW SAYS ABOUT A WORKFLOW (session 164): on a step, which run it is
+  // in and the question waiting for him; on a run's own task, who it is waiting
+  // on and what is late. Read from what the workflow pull last saw, the way the
+  // hand-off line is read from the offers.
+  let flowRules = null;
+  let flowRuns = [];
+  let flowSteps = [];
+  const flowNote = (task) => {
+    if (!task || !flowRules) return "";
+    if (task.step_id) return flowRules.stepLabel(task, flowSteps);
+    return flowRules.runLabel(task, { runs: flowRuns, steps: flowSteps, me: myEmail, labelFor, now: now() });
+  };
+  let myEmail = "";
+  const loadFlows = () => Promise.all([
+    import(`./flow.js${v}`),
+    import(`./flow.bridge.js${v}`),
+  ]).then(async ([mod, bridge]) => {
+    flowRules = mod;
+    myEmail = bridge.myEmail();
+    flowRuns = await bridge.knownRuns();
+    flowSteps = await bridge.knownSteps();
+    paint();
+  }).catch(() => {});
+  loadFlows();
+  const onFlows = () => { loadFlows(); };
+  window.addEventListener("cascade:flows-changed", onFlows);
+  const onFlowSaid = (e) => { if (e?.detail) say(String(e.detail)); };
+  window.addEventListener("cascade:flow-said", onFlowSaid);
+
+  /**
+   * THE PRESSES A WORKFLOW CHANGES, and nothing else. True means go on.
+   *
+   *   a step:      Done asks its question first (mandatory, 17 Aug); the bin
+   *                refuses, because a doer cannot decline (2 Dec); Revive
+   *                refuses once the workflow has heard it is done
+   *   a run task:  Done or the bin closes the whole workflow, so it asks first
+   */
+  async function flowGuard(task, what) {
+    if (task.step_id) {
+      const step = flowRules.stepOfTask(task, flowSteps);
+      if (what === "delete" && task.task_state === "ready") {
+        say("This is a step in a workflow, so it cannot be cancelled here. The workflow's owner can change it.");
+        return false;
+      }
+      if (what === "undone" && step && step.state !== "open") {
+        say("The workflow has already moved on from this step, so it cannot be reopened.");
+        return false;
+      }
+      if (what === "done" && step && step.state === "open" && step.question) {
+        const answer = await choose(step.question, step.answers ?? [], `${task.title} · ${step.run_title}`);
+        if (!answer) return false;
+        const bridge = await import(`./flow.bridge.js${v}`);
+        await bridge.rememberAnswer(task.id, answer);
+      }
+      return true;
+    }
+    const run = flowRules.runOfTask(task, flowRuns);
+    if (run && (run.state === "running" || run.state === "waiting") && (what === "done" || what === "delete")) {
+      const open = flowRules.openCount(run, flowSteps);
+      return await ask([
+        `"${task.title}" has a workflow. Closing the task closes the workflow.`,
+        open ? `${open === 1 ? "1 step that has not finished is" : `${open} steps that have not finished are`} cancelled for everyone.` : "",
+      ], "Close it");
+    }
+    return true;
+  }
+
   const noteFor = (task) => {
-    if (!task || !rules) return "";
+    if (!task) return "";
+    const flow = flowNote(task);
+    if (flow) return flow;
+    if (!rules) return "";
     return rules.returnedLabel(task, offerRows, cards) || rules.offerLabel(task, offerRows, cards);
   };
   const loadOffers = () => Promise.all([
@@ -408,7 +496,12 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   window.addEventListener("cascade:people-changed", onPeople);
 
   root.innerHTML = "";
-  root.append(headBlock, bar, slots, body, received, fab, toastSlot);
+  root.append(headBlock, bar, slots, body, received, heldSlot, fab, toastSlot);
+  if (openFlows) {
+    import(`./mvp.flow.js${v}`)
+      .then(({ heldStrip }) => { heldUi = heldStrip(heldSlot, { open: () => openFlows(), labelFor: (e) => labelFor(e) }); })
+      .catch((e) => console.warn("workflows: strip not drawn —", e?.message ?? e));
+  }
 
   // PULL DOWN TO REFRESH (session 163, his request). Mounted after the tree
   // exists so the band can sit above the header, and lazily like every other
@@ -433,8 +526,13 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
           if (got?.ok) out.push("hand-offs");
           const people = await import(`./people.bridge.js${v}`);
           await people.refreshBlocks().catch(() => {});
+          const flows = await import(`./flow.bridge.js${v}`).catch(() => null);
+          const gotFlows = flows ? await flows.refresh().catch(() => null) : null;
+          if (gotFlows?.ok) out.push("workflows");
           await reload();
-          return out.length ? `Refreshed ${out.join(" and ")}.` : "Nothing to refresh on this device.";
+          return out.length
+            ? `Refreshed ${out.length > 1 ? `${out.slice(0, -1).join(", ")} and ${out[out.length - 1]}` : out[0]}.`
+            : "Nothing to refresh on this device.";
         },
       });
     })
@@ -604,6 +702,9 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
       window.removeEventListener("cascade:store-changed", onStore);
       window.removeEventListener("cascade:people-changed", onPeople);
       window.removeEventListener("cascade:offers-changed", onOffers);
+      window.removeEventListener("cascade:flows-changed", onFlows);
+      window.removeEventListener("cascade:flow-said", onFlowSaid);
+      heldUi?.unmount?.();
       pull?.unmount?.();
       narrow.removeEventListener("change", onNarrow);
       strip?.unmount?.();

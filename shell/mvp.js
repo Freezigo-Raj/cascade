@@ -100,6 +100,11 @@ window.addEventListener("popstate", (e) => {
   if (name === "alarms") { showAlarms(false); return; }
   if (name === "received") { showReceived(false); return; }
   if (name === "given") { showGiven(false); return; }
+  if (name === "flows") { showFlows(false); return; }
+  // NOT the builder, for the reason the offer screen is not restored: it is
+  // mounted around one template or one run, and the history entry carries only
+  // a name. A back onto it lands on the Workflows screen it was opened from.
+  if (name === "builder") { showFlows(false); return; }
   // NOT `offer`. That screen is mounted around ONE offer handed to it, and the
   // history entry carries only a name — there is nothing in it to find the
   // offer again with, and an offer that has since been answered is not there
@@ -175,6 +180,7 @@ async function showList() {
     openAccount: () => showAccount(),
     openAlarms: () => showAlarms(),
     openReceived: () => showReceived(),
+    openFlows: () => showFlows(),
     onTasks: (tasks) => { bar?.setTasks(tasks); detail?.draw(); },
     onGo: null,
   });
@@ -372,6 +378,66 @@ async function showGiven(push = true) {
   });
 }
 
+/**
+ * THE WORKFLOW SCREENS (session 164). Whole-window, like the alarms and the
+ * account, for the same reason: a place you go to start or change something,
+ * and every press there changes what other people's lists hold.
+ */
+async function showFlows(push = true) {
+  const m = await load("mvp.flow.js", "The workflow screens");
+  if (!m) return;
+  await warmCards();
+  route = "flows";
+  mark("flows", push);
+  closeWide();
+  await put(screen, m.mountFlows, "flows", {
+    close: () => history.back(),
+    labelFor: labelForEmail,
+    say: (text) => flashLine(text),
+    openBuilder: (args) => showBuilder(args),
+  });
+}
+
+async function showBuilder(args, push = true) {
+  const m = await load("mvp.flow.js", "The workflow screens");
+  if (!m) return;
+  await warmCards();
+  route = "builder";
+  mark("builder", push);
+  closeWide();
+  await put(screen, m.mountBuilder, "builder", {
+    ...args,
+    close: () => history.back(),
+    labelFor: labelForEmail,
+    // The builder has no toast of its own. The line is fixed to the window, so
+    // it outlives the builder closing and is read on the screen underneath.
+    say: (text) => flashLine(text),
+  });
+}
+
+/** One line at the foot of a whole-window screen, gone after a few seconds. */
+function flashLine(text) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast";
+  const s = document.createElement("span");
+  s.textContent = text;
+  t.appendChild(s);
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+// FROM ANYWHERE: the editor's workflow row, and the rail. Events rather than
+// handed-in callbacks, because the editor is mounted in two places and would
+// otherwise need this file's routes threaded through both.
+window.addEventListener("cascade:open-flows", () => { if (started) showFlows(); });
+window.addEventListener("cascade:open-flow", (e) => {
+  if (!started) return;
+  const d = e?.detail ?? {};
+  if (d.runId) showBuilder({ mode: "run", runId: d.runId });
+  else showBuilder({ mode: "start", taskId: d.taskId ?? null });
+});
+
 async function showAccount(push = true) {
   const m = await load("mvp.account.js", "The account screen");
   if (!m) return;
@@ -509,6 +575,15 @@ async function start() {
     initOffers();
   } catch (e) {
     console.warn("offers: not started —", e?.message ?? e);
+  }
+  // WORKFLOWS (session 164). NOT AWAITED, for the reason every network read
+  // on this path is not: session 141. It reads three tables, takes the steps
+  // that have reached this person, and listens for tasks being finished.
+  try {
+    const { initFlows } = await import(`./flow.bridge.js${v}`);
+    initFlows();
+  } catch (e) {
+    console.warn("workflows: not started —", e?.message ?? e);
   }
   // THE WEEKLY LOOK FOR A NEWER BUILD (session 155, his call). Last, and NOT
   // awaited: session 141 is why, three awaits on the boot path turned an

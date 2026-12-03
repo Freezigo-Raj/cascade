@@ -4651,3 +4651,56 @@ The row now carries a second line: `Raj sent it back — no time this week`. Sec
 The advanced panel shows the same sentence with `Give to someone else…` beside it.
 
 **Shell 79. No migration, no Kotlin, no APK.** Ten checks green, and the pull gesture was exercised against a DOM in the build container.
+
+---
+
+## Session 164 — 2 December 2026
+
+Workflows, designed with him from first principles in one conversation and built whole.
+
+### What he decided
+
+| Question | His answer |
+|---|---|
+| A step reaching its doer | Automatic. No Accept, no Decline |
+| Changing a running workflow | Run owner only |
+| Giving the main task away | Like a hand-off today: needs Accept, leaves his list, takes the steps with no doer named |
+| Step dates | Per step: after the previous step / after the run starts |
+| Closing early | Cancels every open step for everyone |
+| Main task done | Ticks itself off when every step is done or skipped |
+| Templates | Personal. Only the run owner may save a run as one. Changing one leaves running copies alone, unmarked |
+| A step with nobody named | The run owner's |
+| A loop at its limit | Goes to a step the template names |
+| What a doer sees | His own step and the run's title |
+
+### What was built
+
+| Layer | File |
+|---|---|
+| Tables, guards, the engine, four doors, the tick, the hand-over trigger | `migrate_workflow.sql` |
+| `step_id` on the task | `schema.sql`, `contract.md` (62), `types.ts`, `store.row.js` |
+| Every rule a phone follows | `shell/flow.js`, checked by `shell/check_flow.mjs` (the eleventh check) |
+| The calls | `shell/flow.bridge.js` |
+| Workflows screen, the builder, the strip for strangers' steps | `shell/mvp.flow.js` |
+| The answer dialog | `choose()` in `shell/mvp.dialog.js` |
+| Row lines, Done/bin guards, the header button, pull-to-refresh | `shell/mvp.list.js` |
+| The Workflow group in the panel, no hand-on for a step | `shell/mvp.edit.js`, `shell/mvp.panel.js`, `shell/offer.js` |
+| Routes | `shell/mvp.js`; the rail's Workflow is live |
+
+### How it was checked
+
+- The migration was loaded into a real Postgres 16 with Supabase's `auth` stubbed, twice, and three scenarios run as three people: the QC loop going back twice and exiting to the review step, an escalation on overdue, an OR with the others cancelled, the whole run handed over through an offer and started on accept, the Yes branch with its No branch skipped, a close, and every refusal a wrong client should meet. `tools/workflow_sql/run.sh` repeats it. A tool, not a check: it needs a Postgres.
+- The screens were driven headlessly at 360×785 with the server stubbed out: the row lines, the answer dialog storing `No`, the close confirmation, a five-step template with a loop built by clicking, its problems appearing and clearing, and the run view. No page errors.
+- Eleven checks green.
+
+### What he has to do
+
+1. Run `migrate_workflow.sql` in Supabase (after `migrate_offers.sql`, which he already has).
+2. Optionally switch on `pg_cron` under Database → Extensions, then run the migration once more so it schedules the five-minute tick.
+3. Push. **Shell 80.** No Kotlin, no APK.
+
+### Open
+
+- An answer given from the lock screen is not possible: DONE there closes the task, the app opens it again and asks. Recorded rather than fixed, because the lock screen is Kotlin.
+- A held step from a stranger is only listed on this phone's own Workflows screen; taking it writes a contact card, which is per phone.
+- Editing a started step changes its title and doer only. Its dates were worked out when it opened and do not move.

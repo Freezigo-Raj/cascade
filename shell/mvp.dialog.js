@@ -70,3 +70,63 @@ export function ask(lines, goLabel) {
     go.focus();
   });
 }
+
+/**
+ * A QUESTION WITH ITS OWN ANSWERS, for a workflow step that asks one (session
+ * 164). One button per answer, and Cancel.
+ *
+ * MANDATORY, AND THAT IS WRITTEN DOWN (17 Aug, kept): somebody has to answer
+ * or every branch after the question waits for ever. D-1 forbids a required
+ * step after CAPTURE; this is a completion, and the closed exception list is
+ * longer in writing rather than silently.
+ *
+ * @param {string} question  the step's question
+ * @param {string[]} answers  its answers, in the order its owner wrote them
+ * @returns {Promise<string|null>} the answer pressed, or null for Cancel
+ */
+export function choose(question, answers, lead) {
+  return new Promise((settle) => {
+    const veil = document.createElement("div");
+    veil.className = "veil";
+    veil.dataset.dialog = "1";
+    const box = document.createElement("div");
+    box.className = "dialog";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    if (lead) {
+      const p = document.createElement("p");
+      p.className = "dialog-said quiet";
+      p.textContent = lead;
+      box.appendChild(p);
+    }
+    const q = document.createElement("p");
+    q.className = "dialog-said";
+    q.textContent = question;
+    box.appendChild(q);
+
+    const row = document.createElement("div");
+    row.className = "dialog-acts dialog-answers";
+    const close = (answer) => { veil.remove(); document.removeEventListener("keydown", onKey); settle(answer); };
+    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "act";
+    cancel.dataset.cancel = "1";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => close(null));
+    row.appendChild(cancel);
+    for (const a of answers ?? []) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "act go";
+      b.textContent = a;
+      b.addEventListener("click", () => close(a));
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    veil.appendChild(box);
+    veil.addEventListener("click", (e) => { if (e.target === veil) close(null); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(veil);
+  });
+}

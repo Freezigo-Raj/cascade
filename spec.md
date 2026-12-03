@@ -31,16 +31,16 @@ Last contract change: Session 20, 1 August 2026. Ranking tiers, `card_reason` co
 Run app:   py -m http.server 8000, then http://localhost:8000/  (the app, and the only
            address there is; the same one the phone installs. No build step,
            and shell/config.js is checked against config.ts by gate2.py)
-Run tests (install the two tools first: npm i -g typescript eslint): python3 gate2.py && python3 selftest.py && node gate4.mjs && node shell/check_loud.mjs && node shell/check_alarm.mjs && node shell/check_search.mjs && node shell/check_writes.mjs && node shell/check_calendar.mjs && node shell/check_offers.mjs
+Run tests (install the two tools first: npm i -g typescript eslint): python3 gate2.py && python3 selftest.py && node gate4.mjs && node shell/check_loud.mjs && node shell/check_alarm.mjs && node shell/check_search.mjs && node shell/check_writes.mjs && node shell/check_calendar.mjs && node shell/check_offers.mjs && node shell/check_flow.mjs
 Run key:   node gate4.mjs   (--verbose for the engine's own log lines, --section B for one section)
 
 ## VERSIONS
 
   example      47
-  contract     61
+  contract     62
   config       a.23
   answer_key   29
-  shell        79
+  shell        80
   gate1        signed on example 35
   gate2        signed on contract 32
   gate3        signed on shell 1
@@ -76,60 +76,42 @@ Run key:   node gate4.mjs   (--verbose for the engine's own log lines, --section
 
 ## THIS SESSION'S JOB
 
-Session 159: handing a task to another person — the rules and the table, not yet
-the screens.
+Session 164: workflows, built whole. Designed with him on 2 December from first
+principles and REPLACING the 17 August design below it, which assumed one owner
+and one table.
 
-**THE TASK NEVER MOVES.** `cascade_task` is one owner, four policies, an outbox
-and a newest-wins trigger, and every one of those assumes it. So a handover is a
-SEPARATE row both people can see: the recipient's app writes a task of its OWN
-on accepting, and the sender's is deleted. Nothing about the single-owner store
-changes.
+**FOUR BUILDING BLOCKS.** A step (who does what, by when), a wait (which state of
+which step lets this one start), a question (a fork a person answers), and a
+repeat (a way back, with a count). AND and OR are one number, `need`: how many
+waits must be met, 0 meaning all. A timer is `delay_min`. Escalation is a wait on
+`overdue`. A loop is a question whose `loop_answer` may send the work back
+`loop_limit` times, after which only the waits on `exhausted` fire, his answer:
+it goes to a step the template names.
 
-**ADDRESSED BY EMAIL, WITH NO DIRECTORY.** The obvious way to address a person
-is a table of everyone's account id and email, which would let any signed-in
-user list everybody using this app. Instead the offer carries the address as
-TEXT and the select policy compares it to the caller's own address out of the
-JWT. Each person reads only what is addressed to them and nobody can enumerate
-anyone. It also makes an offer to somebody who has never installed the app
-legal: it waits for them.
+**RECIPE AND MEAL.** A template (`cascade_flow`) is personal and reusable. A run
+(`cascade_run` plus one `cascade_step` per step) COPIES it and never stays
+linked. A temporary workflow is a run with no template. Only the run owner may
+save a run as a template, change it, or close it; a doer may only finish his step
+and answer its question. An empty doer means the run's owner.
 
-**RLS SAYS WHO MAY WRITE THE ROW AND CANNOT SAY WHICH COLUMNS.** The two people
-on an offer are allowed opposite things: the sender may withdraw and may never
-touch the answer; the recipient may answer and may never rewrite what was sent.
-`cascade_offer_guard` states that in the database. The newest-wins trigger is
-the precedent — a rule a client could get wrong by being written wrong belongs
-in Postgres. The app states it too, so nobody is shown a button that will fail,
-and each comment names the other as its other half.
+**SUPABASE MOVES THE RUN**, in `cascade_flow_settle`, so Raj finishing his step
+opens Hazrat's with every phone switched off. Waits are met, dead or pending; a
+step whose waits are all dead is SKIPPED, which is the branch not taken. Every
+event takes a number from the run's `seq`, and a wait counts only if it happened
+after the waiting step last finished, which is what makes loops work.
 
-**AN OFFER IS NOT LOCAL-FIRST**, against the grain of everything else here. A
-task is a thought and a thought needs no network. An offer is a MESSAGE TO
-ANOTHER PERSON, and queueing one silently would mean pressing `Give to Raj`,
-watching it leave, and learning tomorrow that Raj never got it. **The offer is
-written before the task changes**, every time: the offer row is the contended
-thing, so the database's answer is the truth and the local change follows it.
+**THE TASK STILL NEVER MOVES.** A step reaches its doer as a task his own app
+writes, carrying the new `step_id` column. Automatic from people he knows; from a
+stranger it waits under `Workflows` to be taken. Giving the whole run away is a
+hand-off of the run's own task, needs Accept, and a run not yet started starts
+then. The main task ticks itself off when every step is done or skipped; closing
+it early cancels every open step for everyone.
 
-**EVERYTHING ABOUT THE WORK TRAVELS AND NOTHING ABOUT THE SENDER**, his answer
-2. `TRAVELS` is a written list and not a spread of the record, which is the only
-reason `push_count`, `first_due_at`, `reminder_fatigue` and
-`alarm_unanswered_at` are excluded — a spread would have carried every one.
-
-**`fromOffer` INVENTS THE REQUIRED FIELDS RATHER THAN TRUSTING WHAT ARRIVED.** A
-payload is whatever the sending client put in a jsonb column; a Task has NOT
-NULL columns and a duration the table checks is positive. The check hands it a
-payload holding only a title and asserts the result is a row Postgres will take.
-
-**THE CORRECTION GOES THROUGH `resolve()` AND NOTHING ELSE**, his answer 3,
-anchored on the SENDER'S clock so `friday` means the Friday after it was sent.
-What was sent is kept untouched beside what came back.
-
-**SHIPPED WITHOUT ITS SCREENS, ON PURPOSE.** The send control, the Received
-strip and the accept view are three new surfaces in the one layer no check can
-reach — his standing rule from session 137 — and building them blind at the end
-of a long session is how session 133 shipped a screen that threw at mount. The
-migration is the part that must run first and is the riskiest to get wrong.
-
-`migrate_offers.sql` must be run in Supabase. No Kotlin, no APK. Ten checks
-green.
+`migrate_workflow.sql` must be run in Supabase, after `migrate_offers.sql`.
+Switching on `pg_cron` (Database, Extensions) gives overdue a five-minute clock;
+without it the apps' own refreshes are the clock. No Kotlin, no APK. Eleven
+checks green, and the database half was run against a real Postgres 16 by
+`tools/workflow_sql/run.sh`.
 
 ## NEXT THREE JOBS
 
@@ -138,7 +120,8 @@ green.
    survival, closed-app outcome drain, ringing through silent and DND, and the auto chain reaching
    its limit and writing `alarm_unanswered_at`.
 2. Use it for a few days on the phone. Every defect worth having in this project was found that way.
-3. The workflow migration, recorded in full under DECIDED, NOT BUILT.
+3. His first workflow on the phone: run `migrate_workflow.sql`, build one template, start it on a
+   real order with two people in it, and watch a step arrive on the second phone.
 
 **THE SIX GATES ARE RETIRED** (session 135, his call: "forget the gates now"). Gates 1 to 6 were the
 hand-signed reviews the build protocol asked for at each stage, and five of them have been owed
@@ -267,7 +250,15 @@ Lines typed into the live shell that came out wrong. Open until each is either f
   that finds no date leaves the date alone and clearing the alarm would make a save reset something the
   person set.
 
-## DECIDED, NOT BUILT — Part C's workflow
+## SUPERSEDED — the 17 August workflow design
+
+**Replaced on 2 December and built in session 164; see THIS SESSION'S JOB and the top of
+`migrate_workflow.sql`.** Kept because the log is history and so is this. What survived: `if`/`else`
+as per-wait answers, `delay_min`, a declared loop with a limit, an undeclared circle refused at save,
+a missing upstream counting as met, the blocked task hidden from its doer, and the question asked at
+Done. What did not: one table, `kind` per dependency, `workflow_id`, same-project, and overdue
+waiting for Part B.
+
 
 Every line here was settled on 17 August and none of it is in the schema yet. It is written down
 because a decision that lives only in a conversation reads as finished and is not, which is the third
@@ -1145,3 +1136,13 @@ have landed. That is the price of the single table and it is accepted.
 - 13 Oct 2026 — A PULL THAT FAILED SAYS SO. The gesture's whole promise is that the screen now shows what the server has, and silence after it reads as "nothing has changed" — a different statement and an untrue one.
 - 13 Oct 2026 — `declinedOn` WAS WRITTEN IN SESSION 159 AND NOTHING EVER CALLED IT, so a task handed back arrived with no word about why. The rule existed, the reason travelled in the row, the database kept it, and the last step to a person's eyes was never taken — THE SAME SHAPE AS SESSION 162'S MISSING DELETE, one session apart, and invisible to the checks for the same reason: a check can prove `declinedOn` finds the right offer and cannot prove that anybody asks it. The lesson is not about either function. An exported rule with no caller is a rule that does nothing, and nothing in this project reports one.
 - 13 Oct 2026 — THE ROW SAYS WHO SENT IT BACK AND WHY, as a SECOND line rather than in place of the engine's own: `card_reason` explains why the task is in this list, and this explains why it is still his to do. A live offer silences it, because a task re-sent to somebody else is about where the work is now and not about last week's refusal; and an empty reason stops the sentence after the name, since a decline with no reason is allowed on purpose and "no" is what forcing one produces.
+- 2 Dec 2026 — WORKFLOWS ARE BUILT ON FOUR BLOCKS, from first principles with him: a step, a wait, a question, a repeat. AND and OR are one number of waits needed (`need`, 0 meaning all), a timer is `delay_min`, escalation is a wait on `overdue`, and a loop is a question whose answer may send the work back a set number of times — every operator in the old design is one of these four or a combination of them, so there is nothing else to build or to explain.
+- 2 Dec 2026 — THE 17 AUGUST DECISION "ONE TABLE, NO EDGE TABLE" IS REVERSED, because his new requirement put steps of one workflow in several people's accounts and `cascade_task` is one owner and four policies: Raj's phone cannot read the task his step waits on. Runs and steps are their own tables, a template is a third, and the run is moved forward by `cascade_flow_settle` in Postgres so that it keeps going while every phone in it is off. The task itself still never moves: a step reaches its doer as a task his own app writes, carrying `step_id`.
+- 2 Dec 2026 — A RUN COPIES ITS TEMPLATE AND NEVER STAYS LINKED, his rule that stored data is never rewritten applied to workflows: changing a template mid-flight would change work somebody had already taken on. A temporary workflow is a run with no template, so there is one model and not two, and only the run's owner may save one back as a template (his answer: a person given a run may then keep it as a template of his own; a doer of one step may not).
+- 2 Dec 2026 — WAITS ARE MET, DEAD OR PENDING, AND A STEP WHOSE WAITS ARE ALL DEAD IS SKIPPED. Without the third state the branch a question did not take waits for ever, and so does every step after the branches join, so no run with a question in it could finish. This is the one rule borrowed from workflow engines rather than derived, where it is called dead-path elimination, and it is written so in the migration.
+- 2 Dec 2026 — A WAIT COUNTS ONLY IF IT HAPPENED AFTER THE WAITING STEP LAST FINISHED, by a per-run event number, and only a wait the app marked `cycle` may set a finished step off again. That one comparison is what lets a loop come round without a second mechanism, and what stops an OR's late second arrival re-running a step that has already run.
+- 2 Dec 2026 — HIS ANSWERS ON PEOPLE: a step reaches its doer automatically with no Accept or Decline; only the run owner edits a running run; the main task given away works as a hand-off does today, needs Accept, leaves the giver's list, and takes with it every step that had no doer named; a run made for somebody else starts when they accept. Automatic only from somebody already known (an exchanged hand-off, a named card, or an earlier step); a stranger's step waits under Workflows to be taken or refused, and a blocked sender's never appears — because automatic delivery is otherwise a way for anybody with an address to put work on somebody's list.
+- 2 Dec 2026 — NO DECLINE MEANS A STUCK STEP MUST SHOW ON THE OWNER'S ROW: the run's own task reads `Waiting on Raj (QC) · 1 step overdue`, because the owner is now the only person who can fix it. The doer's bin and the lock screen's CANCEL put a step straight back with a sentence saying who can change it, and a step's task cannot be handed on.
+- 2 Dec 2026 — THE MAIN TASK TICKS ITSELF OFF WHEN EVERY STEP IS DONE OR SKIPPED, and closing it early in any way — Done, the bin, the lock screen — closes the run and cancels every open step for everyone, his two answers. The list asks before either press on a run's task, since the press now reaches other people's lists.
+- 2 Dec 2026 — OVERDUE NEEDS A CLOCK AND NOT A PRESS, so `cascade_flow_tick` marks it in the database: every five minutes by `pg_cron` where he switches it on, and on every app's refresh whether or not he does. The 17 August plan had it wait for Part B's scheduler, which does not exist.
+- 2 Dec 2026 — THE ENGINE'S INSIDES ARE REVOKED FROM anon AND authenticated BY NAME, because Supabase grants every new function to both by default and `revoke from public` alone would have left `cascade_flow_open` callable on any step by any signed-in person. The doors that ARE granted each check who is calling, and `cascade_step_guard` refuses any write to a step's engine columns from outside the engine, the way `cascade_offer_guard` refuses the columns of an offer.

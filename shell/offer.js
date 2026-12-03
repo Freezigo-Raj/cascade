@@ -107,6 +107,9 @@ export function looksLikeEmail(text) {
 export function canSend(task, offers) {
   if (!isOpen(task)) return false;
   if (task.calendar_uid) return false;
+  // A WORKFLOW STEP (session 164): its owner says who does each step, so it is
+  // not passed on from the doer's list. Changing the doer is the owner's edit.
+  if (task.step_id) return false;
   // ALREADY OUT WITH SOMEBODY. Asked of the OFFERS and not of a flag on the
   // task, deliberately: a flag would be a second record of the same fact, and
   // the two would disagree the first time an offer was withdrawn on another
