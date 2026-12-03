@@ -4704,3 +4704,23 @@ Workflows, designed with him from first principles in one conversation and built
 - An answer given from the lock screen is not possible: DONE there closes the task, the app opens it again and asks. Recorded rather than fixed, because the lock screen is Kotlin.
 - A held step from a stranger is only listed on this phone's own Workflows screen; taking it writes a contact card, which is per phone.
 - Editing a started step changes its title and doer only. Its dates were worked out when it opened and do not move.
+
+---
+
+## Session 165 — 3 December 2026
+
+**Cascade moves to `cascade.freezigo.in`.** Shell 81.
+
+| Piece | Where |
+|---|---|
+| Code | `github.com/freezigo/cascade`, full history carried over from `Freezigo-Raj/cascade` |
+| Address | `cascade.freezigo.in`, GitHub Pages with a `CNAME` file, GoDaddy CNAME record `cascade` → `freezigo.github.io` |
+| Sign-in emails | Supabase Site URL and redirect list include the new address |
+| APK download | `raw.githubusercontent.com/freezigo/cascade/main/app-debug.apk` |
+| Old address | Same code; `shell/moved.js` draws a "has moved" strip there only, with its button held back until the phone's outbox is empty |
+
+**Why a subdomain:** `freezigo.github.io` runs the ERP at its root, and the ERP's service worker serves the ERP for every page under that address except a short list of folders. Cascade at `freezigo.github.io/cascade` would have opened as the ERP.
+
+**What a person loses by moving:** nothing on the server. On the phone: contact nicknames, the calendar switch, and anything never synced, which the strip guards.
+
+**Still his:** rebuild the APK against the new address (`cascade-shell/capacitor.config.json` now points there), and push this build once to the old repository so the strip appears for anybody still on the old address.

@@ -496,7 +496,14 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
   window.addEventListener("cascade:people-changed", onPeople);
 
   root.innerHTML = "";
-  root.append(headBlock, bar, slots, body, received, heldSlot, fab, toastSlot);
+  // THE MOVE (session 165): drawn only at the old address, where it says where
+  // the app went and lets him leave once nothing is waiting to be sent.
+  const movedSlot = el("div", "moved-slot");
+  let movedUi = null;
+  import(`./moved.js${v}`)
+    .then(({ mountMoved }) => { movedUi = mountMoved(movedSlot); })
+    .catch(() => { movedSlot.style.display = "none"; });
+  root.append(headBlock, movedSlot, bar, slots, body, received, heldSlot, fab, toastSlot);
   if (openFlows) {
     import(`./mvp.flow.js${v}`)
       .then(({ heldStrip }) => { heldUi = heldStrip(heldSlot, { open: () => openFlows(), labelFor: (e) => labelFor(e) }); })
@@ -705,6 +712,7 @@ export function mountList(root, { openEdit, openAccount, openAlarms, onTasks, op
       window.removeEventListener("cascade:flows-changed", onFlows);
       window.removeEventListener("cascade:flow-said", onFlowSaid);
       heldUi?.unmount?.();
+      movedUi?.unmount?.();
       pull?.unmount?.();
       narrow.removeEventListener("change", onNarrow);
       strip?.unmount?.();

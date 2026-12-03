@@ -40,7 +40,7 @@ Run key:   node gate4.mjs   (--verbose for the engine's own log lines, --section
   contract     62
   config       a.23
   answer_key   29
-  shell        80
+  shell        81
   gate1        signed on example 35
   gate2        signed on contract 32
   gate3        signed on shell 1
@@ -1146,3 +1146,6 @@ have landed. That is the price of the single table and it is accepted.
 - 2 Dec 2026 — THE MAIN TASK TICKS ITSELF OFF WHEN EVERY STEP IS DONE OR SKIPPED, and closing it early in any way — Done, the bin, the lock screen — closes the run and cancels every open step for everyone, his two answers. The list asks before either press on a run's task, since the press now reaches other people's lists.
 - 2 Dec 2026 — OVERDUE NEEDS A CLOCK AND NOT A PRESS, so `cascade_flow_tick` marks it in the database: every five minutes by `pg_cron` where he switches it on, and on every app's refresh whether or not he does. The 17 August plan had it wait for Part B's scheduler, which does not exist.
 - 2 Dec 2026 — THE ENGINE'S INSIDES ARE REVOKED FROM anon AND authenticated BY NAME, because Supabase grants every new function to both by default and `revoke from public` alone would have left `cascade_flow_open` callable on any step by any signed-in person. The doors that ARE granted each check who is calling, and `cascade_step_guard` refuses any write to a step's engine columns from outside the engine, the way `cascade_offer_guard` refuses the columns of an offer.
+- 3 Dec 2026 — CASCADE MOVES TO `cascade.freezigo.in`, served by GitHub Pages from the new repository `freezigo/cascade`, his call. The address is a name Freezigo owns, so the next change of GitHub account or host is a DNS record rather than a move; a subdomain and not a path under `freezigo.github.io` because that address runs the ERP at its root, and the ERP's service worker answers every page under it with the ERP except a short list of folders — Cascade there would have opened as the ERP on any phone that had used it.
+- 3 Dec 2026 — THE OLD ADDRESS KEEPS THE APP AND GAINS ONE STRIP, `shell/moved.js`, drawn only when the page is served from `freezigo-raj.github.io`. Browser storage belongs to one address, so the new one starts empty and fills from Supabase at sign-in; what it cannot recover is a change this phone never sent, which is why the button to leave appears only once the outbox is empty. Inside the old APK it offers the new APK instead, because the old APK's alarm plugin only talks to the address it was built for. One code base serves both addresses; nothing is forked.
+- 3 Dec 2026 — THE OTHER FREEZIGO APPS MOVE ONE AT A TIME, each to its own subdomain of freezigo.in, Cascade first, his question and this answer: the DNS is the only shared step, and every other part of a move — users, storage that lives on a phone, sign-in links, the offline cache, an APK — belongs to one app, so moving them together would make any breakage impossible to place.

@@ -246,7 +246,7 @@ export function mountAccount(root, { onBack, onSignedOut, openGiven } = {}) {
     // to think there are two.
     //
     // A Capacitor WebView hands a link to the system browser only when its host
-    // is NOT the app's own. The app is served from `freezigo-raj.github.io` and
+    // is NOT the app's own. The app is served from `cascade.freezigo.in` and
     // so is the APK, so every version of this link up to session 132 — plain,
     // `download`, `target="_blank"` — asked the WebView to navigate to a binary
     // on its own host, and it does nothing at all with that: no download, no
@@ -256,8 +256,10 @@ export function mountAccount(root, { onBack, onSignedOut, openGiven } = {}) {
     // The address is drawn as text underneath either way. A link that silently
     // does nothing is the failure this has already had twice, and an address a
     // person can read and type is the one thing that cannot fail.
-    const APK_HOST = "https://raw.githubusercontent.com/freezigo-raj/cascade/main/app-debug.apk";
-    const APK_PAGE = "https://freezigo-raj.github.io/cascade/app-debug.apk";
+    // SESSION 165: the app moved to `cascade.freezigo.in`, and the repository to
+    // `freezigo/cascade`. The reason for a second host is unchanged.
+    const APK_HOST = "https://raw.githubusercontent.com/freezigo/cascade/main/app-debug.apk";
+    const APK_PAGE = "https://cascade.freezigo.in/app-debug.apk";
     {
       const app = el("div", "group");
       app.appendChild(el("div", "label", "The Android app"));
